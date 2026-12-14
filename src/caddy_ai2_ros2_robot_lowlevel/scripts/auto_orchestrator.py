@@ -12,10 +12,11 @@ Sigue el estado del PLC y levanta o tumba el control del coche:
   dirección en `unconfigured` (drive en QUICK_STOP, CAN cerrado), así que en
   MANUAL o con la llave quitada la dirección no tiene par.
 
-Rearme: si el PLC sale de AUTO_MARCHA (freno de mano, pérdida de Interlock...)
-y vuelve a AUTO_PRE, NO se vuelve a pedir el control hasta que la referencia de
-velocidad lleve `rearm_quiet_s` a cero (o sin mensajes). Así el Curtis nunca
-recibe el Interlock con una consigna de velocidad pendiente.
+Arranque en reposo: el control (y por tanto el Interlock) solo se pide en
+AUTO_PRE cuando la referencia de velocidad lleva `rearm_quiet_s` a cero (o sin
+mensajes), tanto la primera vez como al volver de MARCHA. Si el Curtis recibe el
+Interlock con consigna de acelerador distinta de 0 salta el fallo de secuencia
+(HPD, código 47 visto el 2026-12-14). Una vez en MARCHA se mantiene.
 
 La tracción se queda activa siempre: sin Interlock del PLC el Curtis no se mueve.
 Publica además la velocidad real (mm/s, de /joint_states) en el registro
@@ -143,7 +144,14 @@ class AutoOrchestrator(Node):
         if not want_up:
             self.need_rearm = False
 
-        request = (self.state == UP and want_up and not self.need_rearm and
+        # En PRE solo se pide el control con la referencia en reposo
+        quiet_ok = self.plc_state == ST2_AUTO_MARCHA or self._ref_quiet(now)
+        if (self.state == UP and want_up and not quiet_ok and
+                self.plc_state == ST2_AUTO_PRE):
+            self.get_logger().warn(
+                "Referencia de velocidad distinta de 0: no se pide el control hasta que "
+                f"lleve {self.rearm_quiet_s:.1f} s a 0", throttle_duration_sec=2.0)
+        request = (self.state == UP and want_up and not self.need_rearm and quiet_ok and
                    self.get_parameter("request_control").value)
         self._publish_plc_command(1.0 if request else 0.0)
 
