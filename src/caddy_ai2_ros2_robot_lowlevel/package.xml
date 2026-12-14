@@ -36,6 +36,7 @@
   <exec_depend>controller_manager_msgs</exec_depend>
   <exec_depend>lifecycle_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>caddy_ai2_ros2_plc_schneider_tm241ce40t</exec_depend>
 
   <!-- Sensors -->

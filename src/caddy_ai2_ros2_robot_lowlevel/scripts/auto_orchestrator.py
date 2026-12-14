@@ -12,6 +12,11 @@ Sigue el estado del PLC y levanta o tumba el control del coche:
   dirección en `unconfigured` (drive en QUICK_STOP, CAN cerrado), así que en
   MANUAL o con la llave quitada la dirección no tiene par.
 
+Rearme: si el PLC sale de AUTO_MARCHA (freno de mano, pérdida de Interlock...)
+y vuelve a AUTO_PRE, NO se vuelve a pedir el control hasta que la referencia de
+velocidad lleve `rearm_quiet_s` a cero (o sin mensajes). Así el Curtis nunca
+recibe el Interlock con una consigna de velocidad pendiente.
+
 La tracción se queda activa siempre: sin Interlock del PLC el Curtis no se mueve.
 Publica además la velocidad real (mm/s, de /joint_states) en el registro
 velocity del PLC, que la usa para confirmar velocidad cero en PRE y POST.
@@ -28,6 +33,7 @@ from rclpy.node import Node
 from control_msgs.msg import DynamicInterfaceGroupValues, InterfaceValue
 from controller_manager_msgs.srv import SetHardwareComponentState, SwitchController
 from lifecycle_msgs.msg import State
+from geometry_msgs.msg import TwistStamped
 from sensor_msgs.msg import JointState
 
 ST2_AUTO_PRE, ST2_AUTO_MARCHA, ST2_AUTO_POST, ST2_AUTO_ALARMA = 130, 230, 330, 430
@@ -50,6 +56,7 @@ class AutoOrchestrator(Node):
         self.wheel_radius = p("wheel_radius", 0.235).value
         self.plc_timeout_s = p("plc_timeout_s", 1.0).value
         self.retry_s = p("retry_s", 5.0).value
+        self.rearm_quiet_s = p("rearm_quiet_s", 1.0).value
         p("request_control", True)
 
         self.set_hw = self.create_client(
@@ -61,6 +68,11 @@ class AutoOrchestrator(Node):
         self.create_subscription(
             DynamicInterfaceGroupValues, f"{self.plc_ns}/gpio_states", self._on_plc, 10)
         self.create_subscription(JointState, "/joint_states", self._on_joints, 10)
+        self.create_subscription(
+            TwistStamped, f"/{self.motion_controller}/reference", self._on_ref, 10)
+        self.last_moving_ref = None   # última referencia con velocidad != 0
+        self.need_rearm = False       # tras salir de MARCHA, esperar referencia a 0
+        self.prev_plc_state = None
 
         self.plc_state = None
         self.plc_stamp = None
@@ -91,6 +103,14 @@ class AutoOrchestrator(Node):
                 self.velocity_mm_s = msg.velocity[i] * self.wheel_radius * 1000.0
                 self.vel_stamp = self.get_clock().now()
 
+    def _on_ref(self, msg):
+        if abs(msg.twist.linear.x) > 1e-3:
+            self.last_moving_ref = self.get_clock().now()
+
+    def _ref_quiet(self, now):
+        return (self.last_moving_ref is None or
+                (now - self.last_moving_ref).nanoseconds * 1e-9 >= self.rearm_quiet_s)
+
     def _plc_ok(self, now):
         return (self.plc_stamp is not None and
                 (now - self.plc_stamp).nanoseconds * 1e-9 < self.plc_timeout_s)
@@ -110,7 +130,20 @@ class AutoOrchestrator(Node):
             # en curso se tumba todo.
             self.steps = []
 
-        request = (self.state == UP and want_up and
+        # Rearme tras salir de AUTO_MARCHA
+        if self.prev_plc_state == ST2_AUTO_MARCHA and self.plc_state != ST2_AUTO_MARCHA:
+            self.need_rearm = True
+            self.get_logger().warn(
+                f"PLC ha salido de AUTO_MARCHA ({self.plc_state}): no se pide el control "
+                f"hasta que la referencia lleve {self.rearm_quiet_s:.1f} s a 0")
+        self.prev_plc_state = self.plc_state
+        if self.need_rearm and self.plc_state != ST2_AUTO_MARCHA and self._ref_quiet(now):
+            self.need_rearm = False
+            self.get_logger().info("Referencia a 0: se puede volver a pedir el control")
+        if not want_up:
+            self.need_rearm = False
+
+        request = (self.state == UP and want_up and not self.need_rearm and
                    self.get_parameter("request_control").value)
         self._publish_plc_command(1.0 if request else 0.0)
 
