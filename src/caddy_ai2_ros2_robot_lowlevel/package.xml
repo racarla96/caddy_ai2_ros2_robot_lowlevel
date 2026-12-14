@@ -31,6 +31,11 @@
   <exec_depend>gpio_controllers</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>xacro</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>control_msgs</exec_depend>
+  <exec_depend>controller_manager_msgs</exec_depend>
+  <exec_depend>lifecycle_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>caddy_ai2_ros2_plc_schneider_tm241ce40t</exec_depend>
 
   <!-- Sensors -->
