@@ -1,0 +1,32 @@
+# PLC TM241 en su propio controller_manager, en el namespace /plc (el de la
+# dirección y la tracción va en la raíz). Mismo contenido que
+# caddy_ai2_ros2_plc_schneider_tm241ce40t/config/plc_schneider.yaml.
+# Separado a propósito: las lecturas Modbus a veces tardan 60-130 ms y no deben
+# frenar el lazo de 50 Hz de dirección y tracción.
+/plc/controller_manager:
+  ros__parameters:
+    update_rate: 50
+
+/plc/plc_schneider_gpio_controller:
+  ros__parameters:
+    type: gpio_controllers/GpioCommandController
+    gpios:
+      - plc_io
+    command_interfaces:
+      plc_io:
+        - interfaces:
+            - control_request
+            - velocity
+            - req_low_light
+            - req_high_light
+            - req_position
+            - req_hazard
+            - req_blinker_l
+            - req_blinker_r
+    state_interfaces:
+      plc_io:
+        - interfaces:
+            - plc_heartbeat
+            - plc_state
+            - interlock
+            - estop_active

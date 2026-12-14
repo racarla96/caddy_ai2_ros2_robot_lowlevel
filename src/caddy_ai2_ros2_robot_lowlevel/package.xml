@@ -28,6 +28,10 @@
   <exec_depend>joint_state_broadcaster</exec_depend>
   <exec_depend>bicycle_steering_controller</exec_depend>
   <exec_depend>forward_command_controller</exec_depend>
+  <exec_depend>gpio_controllers</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>caddy_ai2_ros2_plc_schneider_tm241ce40t</exec_depend>
 
   <!-- Sensors -->
   <exec_depend>caddy_ai2_ros2_sensors_sick_lms_291</exec_depend>

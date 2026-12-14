@@ -1,0 +1,42 @@
+# Coche real: dirección + tracción en un único controller_manager (raíz).
+# wheelbase / traction_wheel_radius: los de caddy_ai2_ros2_description/robot_params.yaml.
+controller_manager:
+  ros__parameters:
+    update_rate: 50  # Hz, read/write de dirección y tracción en cada ciclo
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    bicycle_steering_controller:
+      type: bicycle_steering_controller/BicycleSteeringController
+    # Depuración (inactivos): mandar directamente ángulo o velocidad de rueda
+    forward_position_command_controller:
+      type: forward_command_controller/ForwardCommandController
+    forward_velocity_command_controller:
+      type: forward_command_controller/ForwardCommandController
+
+bicycle_steering_controller:
+  ros__parameters:
+    wheelbase: 1.65
+    traction_wheel_radius: 0.235
+    # Sin referencia nueva en 0,5 s: tracción a 0 (la dirección mantiene el último ángulo)
+    reference_timeout: 0.5
+    traction_joints_names: [traction_joint]
+    steering_joints_names: [steering_joint]
+    open_loop: false
+    position_feedback: false   # odometría con la velocidad del Curtis
+    velocity_rolling_window_size: 10
+    base_frame_id: base_footprint
+    odom_frame_id: odom
+    enable_odom_tf: true
+    twist_covariance_diagonal: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    pose_covariance_diagonal: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+forward_position_command_controller:
+  ros__parameters:
+    joints: [steering_joint]
+    interface_name: position
+
+forward_velocity_command_controller:
+  ros__parameters:
+    joints: [traction_joint]
+    interface_name: velocity

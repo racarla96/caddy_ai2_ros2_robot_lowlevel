@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<!-- Descripción mínima para el controller_manager del coche real: dirección y
+     tracción en UN solo controller_manager, para bicycle_steering_controller.
+     Modelo bicicleta: un joint de dirección (rueda delantera virtual, + = izquierda,
+     REP-103) y un joint de tracción (rueda trasera virtual, rad/s).
+     wheelbase / wheel_radius: los de caddy_ai2_ros2_description/robot_params.yaml. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="caddy_ai2_lowlevel">
+  <xacro:arg name="update_rate" default="50"/>
+  <xacro:arg name="wheelbase" default="1.65"/>
+  <xacro:arg name="wheel_radius" default="0.235"/>
+  <xacro:arg name="max_velocity_mps" default="1.0"/>
+
+  <xacro:include filename="$(find caddy_ai2_ros2_control_system_steering_driver)/description/ros2_control/system_steering.ros2_control.urdf"/>
+  <xacro:include filename="$(find caddy_ai2_ros2_control_system_traction_driver)/description/ros2_control/system_traction.ros2_control.xacro"/>
+
+  <link name="base_footprint"/>
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 $(arg wheel_radius)"/>
+  </joint>
+  <link name="base_link"/>
+
+  <!-- Dirección: eje delantero -->
+  <joint name="steering_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="steering_link"/>
+    <origin xyz="${$(arg wheelbase)/2} 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.35" upper="0.35" effort="1000" velocity="1.0"/>
+  </joint>
+  <link name="steering_link"/>
+
+  <!-- Tracción: eje trasero -->
+  <joint name="traction_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="traction_link"/>
+    <origin xyz="${-$(arg wheelbase)/2} 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+  <link name="traction_link"/>
+
+  <xacro:system_steering_ros2_control update_rate="$(arg update_rate)"/>
+  <xacro:system_traction_ros2_control joint_name="traction_joint"
+                                      wheel_radius="$(arg wheel_radius)"
+                                      max_velocity_mps="$(arg max_velocity_mps)"/>
+</robot>

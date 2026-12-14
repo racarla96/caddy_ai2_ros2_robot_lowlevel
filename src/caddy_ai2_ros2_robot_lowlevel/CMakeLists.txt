@@ -8,7 +8,7 @@ project(caddy_ai2_ros2_robot_lowlevel)
 find_package(ament_cmake REQUIRED)
 
 install(
-  DIRECTORY config launch
+  DIRECTORY config description launch
   DESTINATION share/${PROJECT_NAME}
 )
 
